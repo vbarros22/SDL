@@ -53,6 +53,10 @@ void WIIU_SDL_RenderPresent(SDL_Renderer * renderer)
     WIIU_RenderData *data = (WIIU_RenderData *) renderer->driverdata;
     WIIU_TextureData *tdata = (WIIU_TextureData *) data->windowTex.driverdata;
     Uint32 flags = SDL_GetWindowFlags(renderer->window);
+    /* With a GamePad-only window owning the GamePad (SDL_HINT_WIIU_DRC_WINDOW), the other windows are the TV's
+       alone and leave the swap to it: it is presented after them */
+    SDL_bool drcOwned = SDL_GetHintBoolean(SDL_HINT_WIIU_DRC_WINDOW, SDL_FALSE);
+    SDL_bool drcWindow = (flags & SDL_WINDOW_WIIU_GAMEPAD_ONLY) ? SDL_TRUE : SDL_FALSE;
 
     /* Make sure rendering is finished so that we don't see an incomplete image. */
     GX2DrawDone();
@@ -62,12 +66,14 @@ void WIIU_SDL_RenderPresent(SDL_Renderer * renderer)
         GX2CopyColorBufferToScanBuffer(&tdata->main_plane.cbuf, GX2_SCAN_TARGET_TV);
     }
 
-    if (!(flags & SDL_WINDOW_WIIU_TV_ONLY)) {
+    if (!(flags & SDL_WINDOW_WIIU_TV_ONLY) && (drcWindow || !drcOwned)) {
         GX2CopyColorBufferToScanBuffer(&tdata->main_plane.cbuf, GX2_SCAN_TARGET_DRC);
     }
 
     /* Swap buffers */
-    GX2SwapScanBuffers();
+    if (drcWindow || !drcOwned) {
+        GX2SwapScanBuffers();
+    }
     GX2Flush();
 
     /* Restore SDL context state */

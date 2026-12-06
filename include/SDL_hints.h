@@ -1969,6 +1969,19 @@ extern "C" {
 #define SDL_HINT_X11_WINDOW_TYPE "SDL_X11_WINDOW_TYPE"
 
 /**
+ *  \brief  Wii U: a window drawn only on the GamePad (SDL_WINDOW_WIIU_GAMEPAD_ONLY) owns the GamePad and the swap.
+ *
+ *  This variable can be set to the following values:
+ *    "0"       - Every window's present copies it to the screens its flags allow and swaps them (default)
+ *    "1"       - A window that is not SDL_WINDOW_WIIU_GAMEPAD_ONLY is copied to the TV only and does not swap; the
+ *                GamePad-only window, presented after it, copies itself to the GamePad and swaps both screens. A game
+ *                with its own GamePad window so keeps one swap, one V-sync wait, a frame.
+ *
+ *  Read on every present, so it can change from one frame to the next.
+ */
+#define SDL_HINT_WIIU_DRC_WINDOW "SDL_WIIU_DRC_WINDOW"
+
+/**
  *  \brief  A variable that decides whether to send SDL_QUIT when closing the final window.
  *
  *  By default, SDL sends an SDL_QUIT event when there is only one window
