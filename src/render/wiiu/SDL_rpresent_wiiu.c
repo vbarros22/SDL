@@ -24,6 +24,7 @@
 
 #if SDL_VIDEO_RENDER_WIIU
 
+#include "SDL_hints.h"
 #include "../SDL_sysrender.h"
 #include "SDL_render_wiiu.h"
 
