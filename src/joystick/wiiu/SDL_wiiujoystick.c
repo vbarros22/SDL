@@ -452,13 +452,25 @@ static void WIIU_JoystickUpdate(SDL_Joystick *joystick)
 		VPADStatus vpad;
 		VPADReadError error;
 		VPADTouchData tpdata;
+		/* Reads in a row that found no GamePad: one alone is a dropout of the wireless link, not the GamePad gone */
+		static int invalid_reads = 0;
+
 		VPADRead(VPAD_CHAN_0, &vpad, 1, &error);
 		if (error == VPAD_READ_INVALID_CONTROLLER) {
+			/* Gone for about a second: disconnected. Removing it at once would make it come back as a new joystick
+			   the game is not bound to */
+			if (++invalid_reads < 60) {
+				return;
+			}
+			invalid_reads = 0;
 			/* Gamepad disconnected! */
 			SDL_PrivateJoystickRemoved(joystick->instance_id);
 			/* Unlink Gamepad, device_index, instance_id */
 			WIIU_RemoveDevice(WIIU_DEVICE_GAMEPAD);
-		} else if (error != VPAD_READ_SUCCESS) {
+			return;
+		}
+		invalid_reads = 0;
+		if (error != VPAD_READ_SUCCESS) {
 			return;
 		}
 
@@ -513,13 +525,14 @@ static void WIIU_JoystickUpdate(SDL_Joystick *joystick)
 			y2_old = y2;
 		}
 
-		/* buttons */
-		for(int i = 0; i < joystick->nbuttons; i++)
-			if (vpad.trigger & vpad_button_map[i])
-				SDL_PrivateJoystickButton(joystick, (Uint8)i, SDL_PRESSED);
-		for(int i = 0; i < joystick->nbuttons; i++)
-			if (vpad.release & vpad_button_map[i])
-				SDL_PrivateJoystickButton(joystick, (Uint8)i, SDL_RELEASED);
+		/* buttons: from what is held now, not the presses and releases of this sample alone. A read returns the
+		   newest sample only, so an edge in a sample between two reads was lost, leaving a button down (or up)
+		   until it was pressed again */
+		for(int i = 0; i < joystick->nbuttons; i++) {
+			Uint8 held = (vpad.hold & vpad_button_map[i]) ? SDL_PRESSED : SDL_RELEASED;
+			if (joystick->buttons[i] != held)
+				SDL_PrivateJoystickButton(joystick, (Uint8)i, held);
+		}
 	} else if (
 		joystick->instance_id == WIIU_GetInstForDevice(WIIU_DEVICE_WPAD(0)) ||
 		joystick->instance_id == WIIU_GetInstForDevice(WIIU_DEVICE_WPAD(1)) ||
