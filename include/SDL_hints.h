@@ -1982,6 +1982,13 @@ extern "C" {
 #define SDL_HINT_WIIU_DRC_WINDOW "SDL_WIIU_DRC_WINDOW"
 
 /**
+ *  \brief  Wii U: whether the GamePad's speaker plays the audio ("1", the default) or stays silent ("0").
+ *
+ *  The TV keeps playing either way. Read when it changes, applied on the next audio frame.
+ */
+#define SDL_HINT_WIIU_DRC_AUDIO "SDL_WIIU_DRC_AUDIO"
+
+/**
  *  \brief  A variable that decides whether to send SDL_QUIT when closing the final window.
  *
  *  By default, SDL sends an SDL_QUIT event when there is only one window

@@ -30,6 +30,8 @@
 #include "SDL_audio.h"
 #include "SDL_error.h"
 #include "SDL_timer.h"
+#include "SDL_hints.h"
+#include "../../SDL_hints_c.h"
 #include "../SDL_audio_c.h"
 #include "../SDL_audiodev_c.h"
 #include "../SDL_sysaudio.h"
@@ -50,6 +52,16 @@
 
 static void _WIIUAUDIO_framecallback();
 static SDL_AudioDevice* cb_this;
+
+/*  The GamePad's speaker (SDL_HINT_WIIU_DRC_AUDIO): the frame callback applies a change to the voices' GamePad mix */
+static AXVoiceDeviceMixData silent_mix[AX_NUM_CHANNELS];
+static volatile int drc_audio_wanted = 1;
+static int drc_audio_applied = 1;
+
+static void SDLCALL _WIIUAUDIO_DrcAudioHint(void *userdata, const char *name, const char *oldValue, const char *hint)
+{
+    drc_audio_wanted = SDL_GetStringBoolean(hint, SDL_TRUE);
+}
 #define cb_hidden cb_this->hidden
 
 /*  Some helpers for AX-related math */
@@ -214,6 +226,8 @@ static int WIIUAUDIO_OpenDevice(_THIS, const char* devname) {
     }
 
     cb_this = this; //wish there was a better way
+    drc_audio_applied = 1; /* (the voices above: the GamePad mix on) */
+    SDL_AddHintCallback(SDL_HINT_WIIU_DRC_AUDIO, _WIIUAUDIO_DrcAudioHint, NULL);
     AXRegisterAppFrameCallback(_WIIUAUDIO_framecallback);
 
 done:
@@ -229,6 +243,18 @@ done:
 static void _WIIUAUDIO_framecallback() {
     int playing_buffer = -1;
     AXVoiceOffsets offs[6];
+
+/*  The GamePad's speaker turned on or off */
+    if (drc_audio_wanted != drc_audio_applied) {
+        const int on = drc_audio_wanted;
+        for (int i = 0; i < cb_this->spec.channels; i++) {
+            AXVoiceBegin(cb_hidden->voice[i]);
+            AXSetVoiceDeviceMix(cb_hidden->voice[i], AX_DEVICE_TYPE_DRC, 0,
+                !on ? silent_mix : cb_this->spec.channels == 1 ? mono_mix[i] : stereo_mix[i]);
+            AXVoiceEnd(cb_hidden->voice[i]);
+        }
+        drc_audio_applied = on;
+    }
 
     for (int i = 0; i < cb_this->spec.channels; i++) {
         AXGetVoiceOffsets(cb_hidden->voice[i], &offs[i]);
@@ -388,6 +414,7 @@ static Uint8* WIIUAUDIO_GetDeviceBuf(_THIS) {
 }
 
 static void WIIUAUDIO_CloseDevice(_THIS) {
+    SDL_DelHintCallback(SDL_HINT_WIIU_DRC_AUDIO, _WIIUAUDIO_DrcAudioHint, NULL);
     if (AXIsInit()) {
         AXDeregisterAppFrameCallback(_WIIUAUDIO_framecallback);
         for (int i = 0; i < SIZEOF_ARR(this->hidden->voice); i++) {
